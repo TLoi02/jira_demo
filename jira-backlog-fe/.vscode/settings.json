@@ -1,0 +1,18 @@
+{
+  "files.watcherExclude": {
+    "**/routeTree.gen.ts": true
+  },
+  "search.exclude": {
+    "**/routeTree.gen.ts": true
+  },
+  "files.readonlyInclude": {
+    "**/routeTree.gen.ts": true
+  },
+  "workbench.colorCustomizations": {
+    "activityBar.background": "#401C5B",
+    "titleBar.activeBackground": "#5A2780",
+    "titleBar.activeForeground": "#FCFAFE",
+    "titleBar.inactiveBackground": "#401C5B",
+    "titleBar.inactiveForeground": "#FCFAFE"
+  }
+}
