@@ -22,6 +22,7 @@ import { TaskCard } from './task-card'
 import type { Column } from './board-column'
 import { hasDraggableData } from './helpers/has-draggable-data'
 import { coordinateGetter } from './helpers/multiple-container-keyboard-preset'
+import type { User } from '@/api/jiraBacklogAPI.schemas'
 import type { TaskStatus, TaskType } from '@/features/tasks/type'
 
 const defaultCols: Column[] = [
@@ -52,7 +53,7 @@ interface KanbanBoardProps {
   readOnly?: boolean
   settings?: BoardSettings
   onUpdateTaskStatus: (taskId: string, status: TaskStatus) => void
-  usersById?: Map<string, { name: string }>
+  usersById?: Map<string, User>
 }
 
 export function KanbanBoard({
@@ -422,6 +423,7 @@ export function KanbanBoard({
               column={col}
               tasks={tasks.filter((task) => task.status === col.id)}
               onTaskClick={onTaskClick}
+              usersById={usersById}
             />
           ))}
         </SortableContext>

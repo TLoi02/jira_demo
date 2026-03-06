@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { GripVertical } from 'lucide-react'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
+import type { User } from '@/api/jiraBacklogAPI.schemas'
 import type { TaskType, TaskStatus } from '@/features/tasks/type'
 
 export interface Column {
@@ -27,7 +28,7 @@ interface BoardColumnProps {
   tasks: TaskType[]
   isOverlay?: boolean
   onTaskClick: (taskId: string) => void
-  usersById?: Map<string, { name: string }>
+  usersById?: Map<string, User>
 }
 
 export function BoardColumn({

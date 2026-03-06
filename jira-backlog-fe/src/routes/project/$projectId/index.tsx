@@ -1,5 +1,7 @@
 import type { ChangeEvent } from 'react'
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import { KanbanBoard } from '@/components/kanban-board'
@@ -15,12 +17,15 @@ import {
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { getReadProjectsApiV1ProjectsGetQueryOptions } from '@/api/projects/projects'
-import { getReadTasksApiV1TasksGetQueryOptions } from '@/api/tasks/tasks'
-import { getReadUsersApiV1UsersGetQueryOptions } from '@/api/users/users'
+import { useReadProjectsApiV1ProjectsGet } from '@/api/projects/projects'
+import {
+  getReadTasksApiV1TasksGetQueryKey,
+  useReadTasksApiV1TasksGet,
+  useUpdateTaskApiV1TasksIdPatch,
+} from '@/api/tasks/tasks'
+import { useReadUsersApiV1UsersGet } from '@/api/users/users'
 import type { TaskPriority, TaskStatus } from '@/features/tasks/type'
 import { getCurrentUserId, isAuthenticated } from '@/features/auth/auth'
-import { useUpdateTaskApiV1TasksIdPatch } from '@/api/tasks/tasks'
 
 const prioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'BLOCKER'])
 
@@ -32,51 +37,47 @@ export const Route = createFileRoute('/project/$projectId/')({
     priority: prioritySchema.optional(),
     q: z.string().optional(),
   }),
-  loaderDeps: ({ search }) => search,
-  loader: async ({ params, deps: { taskId }, context }) => {
-    if (typeof window !== 'undefined' && !isAuthenticated()) {
-      throw redirect({ to: '/login' })
-    }
-
-    const { projectId } = params
-
-    const [allTasksData, projectsData, usersData] = await Promise.all([
-      context.queryClient.ensureQueryData(
-        getReadTasksApiV1TasksGetQueryOptions({ page: 1, size: 1000 }),
-      ),
-      context.queryClient.ensureQueryData(
-        getReadProjectsApiV1ProjectsGetQueryOptions({ page: 1, size: 1000 }),
-      ),
-      context.queryClient.ensureQueryData(
-        getReadUsersApiV1UsersGetQueryOptions(),
-      ),
-    ])
-
-    const currentUserId = getCurrentUserId()
-    const currentUser =
-      currentUserId != null
-        ? (usersData?.items.find((u) => u.id === currentUserId) ?? null)
-        : null
-
-    const tasks =
-      allTasksData?.items.filter((t) => t.projectId === projectId) ?? []
-
-    const project = projectsData?.items.find((p) => p.id === projectId) ?? null
-
-    const task = taskId
-      ? (allTasksData?.items.find((t) => t.id === taskId) ?? null)
-      : null
-
-    return { tasks, task, project, users: usersData, currentUser }
-  },
 })
 
 function ProjectPage() {
-  const { tasks, task, project, users, currentUser } = Route.useLoaderData()
-  const usersById = new Map(users?.items.map((u) => [u.id, u]) ?? [])
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
+  const { projectId } = Route.useParams()
+  const queryClient = useQueryClient()
+  const router = useRouter()
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !isAuthenticated()) {
+      navigate({ to: '/login' })
+    }
+  }, [navigate])
+
+  const { data: allTasksData } = useReadTasksApiV1TasksGet({
+    page: 1,
+    size: 1000,
+  })
+  const { data: projectsData } = useReadProjectsApiV1ProjectsGet({
+    page: 1,
+    size: 1000,
+  })
+  const { data: usersData } = useReadUsersApiV1UsersGet()
+
+  const currentUserId = getCurrentUserId()
+  const currentUser =
+    currentUserId != null
+      ? (usersData?.items.find((u) => u.id === currentUserId) ?? null)
+      : null
+
+  const tasks =
+    allTasksData?.items.filter((t) => t.projectId === projectId) ?? []
+
+  const project = projectsData?.items.find((p) => p.id === projectId) ?? null
+
+  const task = search.taskId
+    ? (allTasksData?.items.find((t) => t.id === search.taskId) ?? null)
+    : null
+
+  const usersById = new Map(usersData?.items.map((u) => [u.id, u]) ?? [])
   const { mutate: updateTask } = useUpdateTaskApiV1TasksIdPatch()
 
   const filteredTasks = tasks.filter((t) => {
@@ -125,10 +126,20 @@ function ProjectPage() {
   }
 
   const handleUpdateTaskStatus = (taskId: string, status: TaskStatus) => {
-    updateTask({
-      id: taskId,
-      data: { status },
-    })
+    updateTask(
+      {
+        id: taskId,
+        data: { status },
+      },
+      {
+        onSuccess: async () => {
+          await queryClient.invalidateQueries({
+            queryKey: getReadTasksApiV1TasksGetQueryKey(),
+          })
+          router.invalidate()
+        },
+      },
+    )
   }
 
   return (
@@ -181,7 +192,7 @@ function ProjectPage() {
               projectId={project.id}
               currentUserId={currentUser.id}
               users={
-                users?.items.map((u) => ({
+                usersData?.items.map((u) => ({
                   id: u.id,
                   name: u.name,
                   avatarUrl: u.avatarUrl,
@@ -207,7 +218,7 @@ function ProjectPage() {
         task={task ?? null}
         projectId={project?.id ?? ''}
         users={
-          users?.items.map((u) => ({
+          usersData?.items.map((u) => ({
             id: u.id,
             name: u.name,
             avatarUrl: u.avatarUrl,

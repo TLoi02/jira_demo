@@ -3,7 +3,10 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { getReadProjectsApiV1ProjectsGetQueryOptions } from '@/api/projects/projects'
-import { getReadTasksApiV1TasksGetQueryOptions } from '@/api/tasks/tasks'
+import {
+  getReadTasksApiV1TasksGetQueryOptions,
+  useReadTasksApiV1TasksGet,
+} from '@/api/tasks/tasks'
 import { getReadUsersApiV1UsersGetQueryOptions } from '@/api/users/users'
 import type { TaskStatus } from '@/features/tasks/type'
 import { getCurrentUserId, isAuthenticated } from '@/features/auth/auth'
@@ -46,7 +49,7 @@ export const Route = createFileRoute('/project/$projectId/backlog/')({
 
     const { projectId } = params
 
-    const [allTasksData, projectsData, usersData] = await Promise.all([
+    const [_, projectsData, usersData] = await Promise.all([
       context.queryClient.ensureQueryData(
         getReadTasksApiV1TasksGetQueryOptions({ page: 1, size: 1000 }),
       ),
@@ -64,17 +67,22 @@ export const Route = createFileRoute('/project/$projectId/backlog/')({
         ? (usersData?.items.find((u) => u.id === currentUserId) ?? null)
         : null
 
-    const tasks =
-      allTasksData?.items.filter((t) => t.projectId === projectId) ?? []
-
     const project = projectsData?.items.find((p) => p.id === projectId) ?? null
 
-    return { tasks, project, users: usersData, currentUser }
+    return { project, users: usersData, currentUser }
   },
 })
 
 function ProjectBacklogPage() {
-  const { tasks, project, users, currentUser } = Route.useLoaderData()
+  const { project, users, currentUser } = Route.useLoaderData()
+
+  const { projectId } = Route.useParams()
+  const { data: allTasksData } = useReadTasksApiV1TasksGet({
+    page: 1,
+    size: 1000,
+  })
+  const tasks =
+    allTasksData?.items.filter((t) => t.projectId === projectId) ?? []
 
   const search = Route.useSearch()
   const navigate = Route.useNavigate()

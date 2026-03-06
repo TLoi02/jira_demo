@@ -4,13 +4,15 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { cva } from 'class-variance-authority'
 import { GripVertical } from 'lucide-react'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import type { User } from '@/api/jiraBacklogAPI.schemas'
 import type { TaskType } from '@/features/tasks/type'
 
 interface TaskCardProps {
   task: TaskType
   isOverlay?: boolean
   onTaskClick?: (taskId: string) => void
-  usersById?: Map<string, { name: string }>
+  usersById?: Map<string, User>
 }
 
 export interface TaskDragData {
@@ -25,6 +27,13 @@ export function TaskCard({
   usersById,
 }: TaskCardProps) {
   const assignee = task.assigneeId ? usersById?.get(task.assigneeId) : undefined
+  const assigneeInitials =
+    assignee?.name
+      ?.split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join('') ?? ''
   const {
     setNodeRef,
     attributes,
@@ -80,16 +89,29 @@ export function TaskCard({
           <p className="truncate">{task.title}</p>
         </div>
       </CardHeader>
-      <CardContent className="px-3 pt-3 pb-2 text-left whitespace-pre-wrap">
-        {task.description}
+      <CardContent className="px-3 pt-3 pb-2 space-y-3">
+        {task.description && (
+          <p className="text-left whitespace-pre-wrap">{task.description}</p>
+        )}
+        {assignee && (
+          <div className="flex items-center gap-2">
+            <Avatar size="sm">
+              {assignee.avatarUrl && (
+                <AvatarImage src={assignee.avatarUrl} alt={assignee.name} />
+              )}
+              <AvatarFallback>
+                {assigneeInitials || assignee.name.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <p className="text-xs font-medium truncate">{assignee.name}</p>
+              <p className="text-[11px] text-muted-foreground truncate">
+                {assignee.email}
+              </p>
+            </div>
+          </div>
+        )}
       </CardContent>
-      {assignee && (
-        <div className="px-3 pb-3 pt-0">
-          <p className="text-muted-foreground text-xs truncate">
-            {assignee.name}
-          </p>
-        </div>
-      )}
     </Card>
   )
 }
